@@ -1,0 +1,96 @@
+# This file defines your whole infrastructure:
+# 3 services (nginx, wordpress, mariadb)
+# 1 custom network
+# 2 named volumes stored in /home/mpazouki/data/...
+# TLS‑only entrypoint
+# Secrets
+# Environment variables
+# Restart policies
+# No forbidden hacks
+# No latest tag
+# No prebuilt images
+
+#version: "3.9"
+
+services:
+  nginx:
+    build:
+      context: ./requirements/nginx
+      dockerfile: Dockerfile
+    container_name: nginx
+    ports:
+      - "443:443"
+    volumes:
+      - wordpress_data:/var/www/html
+    depends_on:
+      - wordpress
+    networks:
+      - inception
+    restart: always
+
+  wordpress:
+    build:
+      context: ./requirements/wordpress
+      dockerfile: Dockerfile
+    container_name: wordpress
+    env_file:
+      - .env
+    volumes:
+      - wordpress_data:/var/www/html
+    depends_on:
+      - mariadb
+    networks:
+      - inception
+    restart: always
+    secrets:
+      - db_user_password
+
+  mariadb:
+    build:
+      context: ./requirements/mariadb
+      dockerfile: Dockerfile
+    container_name: mariadb
+    env_file:
+      - .env
+    secrets:
+      - db_root_password
+      - db_user_password
+    volumes:
+      - mariadb_data:/var/lib/mysql
+    networks:
+      - inception
+    restart: always
+
+# -----------------------------
+# NETWORK
+# -----------------------------
+networks:
+  inception:
+    driver: bridge
+
+# -----------------------------
+# VOLUMES
+# -----------------------------
+volumes:
+  mariadb_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${MARIADB_VOLUME}
+
+  wordpress_data:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${WORDPRESS_VOLUME}
+
+# -----------------------------
+# SECRETS
+# -----------------------------
+secrets:
+  db_root_password:
+    file: ../secrets/db_root_password
+  db_user_password:
+    file: ../secrets/db_user_password
